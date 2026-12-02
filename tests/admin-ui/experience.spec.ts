@@ -119,7 +119,7 @@ test("experience form, flat sorting, customer selection, order and category conv
     fullPage: true,
   });
 
-  await page.route("https://t1.daumcdn.net/**", (route) =>
+  await page.route("https://t1.kakaocdn.net/**", (route) =>
     route.fulfill({
       contentType: "application/javascript",
       body: `window.daum = { Postcode: class { constructor(options) { this.options = options; } open() { this.options.oncomplete({ zonecode: '12345', address: '테스트 도로명 주소', addressType: 'R', bname: '', buildingName: '' }); } } };`,

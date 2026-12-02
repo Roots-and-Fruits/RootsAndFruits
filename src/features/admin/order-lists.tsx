@@ -1,3 +1,4 @@
+import { PaymentMethodEditButton } from "./payment-method-edit-button";
 import type { ReactNode } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
@@ -15,9 +16,9 @@ import {
 } from "./schema";
 
 const checkoutColumns =
-  "lg:grid-cols-[4.5rem_10rem_5.5rem_minmax(0,1fr)_3rem_6.5rem_10rem]";
+  "lg:grid-cols-[4.5rem_10rem_5.5rem_minmax(0,1fr)_3rem_6.5rem_12rem]";
 const managementColumns =
-  "lg:grid-cols-[4rem_6rem_5rem_minmax(0,1.7fr)_3rem_6rem_8rem_104px_minmax(6rem,0.5fr)]";
+  "lg:grid-cols-[4rem_6rem_5rem_minmax(0,1.7fr)_3rem_6rem_10rem_104px_minmax(6rem,0.5fr)]";
 const shippingColumns =
   "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_7rem_12rem_6rem]";
 
@@ -119,10 +120,14 @@ function OrderTrackingNumbers({ order }: { order: Checkout }) {
 export function CheckoutList({
   orders,
   counter,
+  onEditPayment,
+  busy = false,
   onOpen,
 }: {
   orders: Checkout[];
   counter: boolean;
+  onEditPayment?: (order: Checkout) => void;
+  busy?: boolean;
   onOpen: (order: Checkout) => void;
 }) {
   const columns = counter ? checkoutColumns : managementColumns;
@@ -143,14 +148,19 @@ export function CheckoutList({
     >
       {orders.map((order) => (
         <li key={order.id}>
-          <button
-            onClick={() => onOpen(order)}
-            aria-label={`${order.order_number}번 ${order.sender.name} 주문 상세`}
+          <div
+            data-slot="checkout-row"
             className={cn(
-              "grid w-full min-w-0 grid-cols-2 items-center gap-x-4 gap-y-1.5 break-words px-4 py-3 text-left text-sm transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring lg:gap-x-4 lg:gap-y-1.5 lg:py-2",
+              "relative [&>span]:relative [&>span]:pointer-events-none [&>time]:relative [&>time]:pointer-events-none grid w-full min-w-0 grid-cols-2 items-center gap-x-4 gap-y-1.5 break-words px-4 py-3 text-left text-sm transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring lg:gap-x-4 lg:gap-y-1.5 lg:py-2",
               columns,
             )}
           >
+            <button
+              type="button"
+              onClick={() => onOpen(order)}
+              aria-label={`${order.order_number}번 ${order.sender.name} 주문 상세`}
+              className="absolute inset-0 rounded-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+            />
             <span className="text-lg font-semibold tabular-nums">
               {order.order_number}번
             </span>
@@ -185,7 +195,7 @@ export function CheckoutList({
             <span className="font-semibold tabular-nums text-primary">
               {formatWon(order.total)}
             </span>
-            <span className="justify-self-end lg:justify-self-start">
+            <span className="flex flex-wrap items-center justify-self-end lg:justify-self-start">
               <PaymentStatus
                 status={order.status}
                 method={order.payment_method}
@@ -197,6 +207,12 @@ export function CheckoutList({
                   )
                 }
               />
+              {order.status === "paid" && onEditPayment && (
+                <PaymentMethodEditButton
+                  disabled={busy}
+                  onClick={() => onEditPayment(order)}
+                />
+              )}
             </span>
             {!counter && (
               <span className="col-span-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground lg:col-span-1 lg:flex-col">
@@ -225,7 +241,7 @@ export function CheckoutList({
                 <OrderNotes order={order} />
               </span>
             )}
-          </button>
+          </div>
         </li>
       ))}
     </OrderList>

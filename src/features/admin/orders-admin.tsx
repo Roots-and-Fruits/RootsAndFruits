@@ -25,6 +25,7 @@ import { shippingRows } from "./shipping-work";
 import { OrderDetail } from "./order-detail";
 import { ReorderEditor } from "./reorder-editor";
 import { markAdminReady } from "./timing-client";
+import { PaymentAction } from "./payment-action";
 import { PaymentCalculator } from "./payment-calculator";
 import { CounterRefreshButton } from "./counter-refresh-button";
 import { getPendingSubmission } from "@/features/orders/submission-storage";
@@ -36,10 +37,12 @@ const filterLabels = [
   ["processing", "출발 날짜"],
 ] as const;
 export function OrdersAdmin({ section }: { section: string }) {
+  const [paymentOrder, setPaymentOrder] = useState<Checkout | null>(null);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
   const [receiptOrder, setReceiptOrder] = useState<{
     id: string;
     order_number: number;
+    orders?: { id: string; order_number: number }[];
   } | null>(null);
   const [orders, setOrders] = useState<Checkout[]>([]),
     [count, setCount] = useState(0),
@@ -141,6 +144,7 @@ export function OrdersAdmin({ section }: { section: string }) {
       detail ||
       reorder ||
       receiptOrder ||
+      paymentOrder ||
       calculatorOpen ||
       document.hidden
     )
@@ -342,6 +346,7 @@ export function OrdersAdmin({ section }: { section: string }) {
                   !!detail ||
                   !!reorder ||
                   !!receiptOrder ||
+                  !!paymentOrder ||
                   busy
                 }
                 refreshing={loading || refreshing}
@@ -364,6 +369,14 @@ export function OrdersAdmin({ section }: { section: string }) {
             <PaymentCalculator
               open={calculatorOpen}
               onOpenChange={setCalculatorOpen}
+              onPaid={(result) => {
+                setCalculatorOpen(false);
+                setReceiptOrder({ ...result.orders[0], orders: result.orders });
+                setNotice(
+                  `${result.orders.length}건의 결제 완료를 기록했습니다.`,
+                );
+                reload();
+              }}
             />
           )}
         </div>
@@ -392,6 +405,8 @@ export function OrdersAdmin({ section }: { section: string }) {
           <CheckoutList
             orders={loading ? [] : orders}
             counter={section === "counter"}
+            onEditPayment={setPaymentOrder}
+            busy={busy}
             onOpen={setDetail}
           />
           {!loading && !loadFailed && !orders.length && (
@@ -424,10 +439,53 @@ export function OrdersAdmin({ section }: { section: string }) {
           </div>
         </>
       )}
+      {paymentOrder && (
+        <PaymentAction
+          key={paymentOrder.id}
+          busy={busy}
+          correction={{
+            orderNumber: paymentOrder.order_number,
+            current: paymentOrder.payment_method,
+            onClose: () => setPaymentOrder(null),
+          }}
+          onConfirm={async (paymentMethod) => {
+            setBusy(true);
+            try {
+              const updated = await adminRequest<{
+                payment_method: Checkout["payment_method"];
+                payment_method_revision: number;
+              }>(`orders/${paymentOrder.id}/payment-method`, {
+                paymentMethod,
+                expectedRevision: paymentOrder.payment_method_revision ?? 0,
+              });
+              setOrders((current) =>
+                current.map((order) =>
+                  order.id === paymentOrder.id
+                    ? { ...order, ...updated }
+                    : order,
+                ),
+              );
+              setDetail((current) =>
+                current?.id === paymentOrder.id
+                  ? { ...current, ...updated }
+                  : current,
+              );
+              setNotice("결제 방식을 수정했습니다.");
+              setRevision((v) => v + 1);
+              return null;
+            } catch (e) {
+              return (e as Error).message;
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+      )}
       {receiptOrder && (
         <PosReceiptPicker
           key={receiptOrder.id}
           order={receiptOrder}
+          orders={receiptOrder.orders}
           onClose={() => setReceiptOrder(null)}
         />
       )}
@@ -446,6 +504,7 @@ export function OrdersAdmin({ section }: { section: string }) {
               order={detail}
               canPrint={section === "counter" || section === "orders"}
               busy={busy}
+              onEditPayment={() => setPaymentOrder(detail)}
               onReceipt={() => {
                 setReceiptOrder({
                   id: detail.id,

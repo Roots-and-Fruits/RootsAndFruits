@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AdminButton as Button } from "./admin-button";
 import {
@@ -23,7 +23,17 @@ import {
 export function PaymentAction({
   busy,
   onConfirm,
+  correction,
+  batch,
+  disabled = false,
 }: {
+  batch?: { count: number; total: string; orderNumbers: number[] };
+  disabled?: boolean;
+  correction?: {
+    orderNumber: number;
+    current: PaymentMethod | null;
+    onClose: () => void;
+  };
   busy: boolean;
   onConfirm: (method: PaymentMethod) => Promise<string | null>;
 }) {
@@ -31,41 +41,68 @@ export function PaymentAction({
   const [error, setError] = useState<string | null>(null);
   const form = useForm<{ paymentMethod: PaymentMethod }>({
     resolver: zodResolver(paymentSchema),
+    defaultValues: { paymentMethod: correction?.current ?? undefined },
   });
   const saving = busy || form.formState.isSubmitting;
+  const selectedMethod = useWatch({
+    control: form.control,
+    name: "paymentMethod",
+  });
+  const unchanged = !!correction && selectedMethod === correction.current;
+  const close = () => (correction ? correction.onClose() : setOpen(false));
   return (
     <Dialog
-      open={open}
+      open={!!correction || open}
       onOpenChange={(next) => {
         if (saving) return;
+        if (correction) {
+          if (!next) correction.onClose();
+          return;
+        }
         form.reset();
         setError(null);
         setOpen(next);
       }}
     >
-      <DialogTrigger asChild>
-        <Button variant="outline" disabled={saving}>
-          결제 완료
-        </Button>
-      </DialogTrigger>
+      {!correction && (
+        <DialogTrigger asChild>
+          <Button type="button" variant="outline" disabled={saving || disabled}>
+            {batch ? "선택 주문 결제 완료" : "결제 완료"}
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent
         className="admin-payment p-6 sm:max-w-xl sm:p-8"
         showCloseButton={!saving}
       >
         <DialogHeader>
-          <DialogTitle className="text-2xl">결제 완료</DialogTitle>
+          <DialogTitle className="text-2xl">
+            {correction
+              ? `${correction.orderNumber}번 주문 · 결제 방식 수정`
+              : batch
+                ? "선택 주문 결제 완료"
+                : "결제 완료"}
+          </DialogTitle>
           <DialogDescription className="text-base leading-7 sm:text-lg">
-            실제 결제가 완료되었나요? 결제 방식을 선택해주세요. 주문 취소는 엑셀
-            출력 전에만 가능합니다.
+            {correction
+              ? "실제 결제 내역에 맞게 방식을 수정해주세요. POS 결제는 변경되지 않습니다."
+              : batch
+                ? `${batch.count}건 · ${batch.total}을 POS에서 결제하셨나요? 선택한 방식으로 모두 결제 완료 처리합니다.`
+                : "실제 결제가 완료되었나요? 결제 방식을 선택해주세요. 주문 취소는 엑셀 출력 전에만 가능합니다."}
           </DialogDescription>
         </DialogHeader>
+        {batch && (
+          <p className="max-h-24 overflow-y-auto break-words">
+            주문번호: {batch.orderNumbers.join(", ")}
+          </p>
+        )}
         <form
           className="space-y-6"
           onSubmit={form.handleSubmit(async ({ paymentMethod }) => {
             setError(null);
             const message = await onConfirm(paymentMethod);
             if (message) setError(message);
-            else setOpen(false);
+            else close();
           })}
         >
           <fieldset disabled={saving} className="space-y-2">
@@ -114,12 +151,12 @@ export function PaymentAction({
               type="button"
               variant="outline"
               disabled={saving}
-              onClick={() => setOpen(false)}
+              onClick={close}
             >
               돌아가기
             </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? "기록 중…" : "확인"}
+            <Button type="submit" disabled={saving || unchanged}>
+              {saving ? "기록 중…" : correction ? "변경 저장" : "확인"}
             </Button>
           </DialogFooter>
         </form>

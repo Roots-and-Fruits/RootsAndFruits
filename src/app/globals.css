@@ -229,7 +229,7 @@ html:has([data-order-actions]) {
   height: auto;
   font-size: 16px;
 }
-.admin-counter [aria-label="카운터 주문 목록"] li > button {
+.admin-counter [aria-label="카운터 주문 목록"] li > [data-slot="checkout-row"] {
   padding-block: 24px;
   font-size: 20px;
   line-height: 1.6;

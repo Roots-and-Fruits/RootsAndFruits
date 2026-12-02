@@ -334,8 +334,10 @@ test("counter distinguishes fully shipped orders from paid and partially shipped
     .click();
   await expect(page).toHaveURL(/\/namu-admin\/counter/, { timeout: 20000 });
   const row = (number: number) =>
-    page.getByRole("button", {
-      name: `${number}번 갱신고객${number} 주문 상세`,
+    page.locator('[data-slot="checkout-row"]').filter({
+      has: page.getByRole("button", {
+        name: `${number}번 갱신고객${number} 주문 상세`,
+      }),
     });
   for (const number of [101, 107]) {
     await expect(row(number)).toContainText("발송 완료 · 카드");

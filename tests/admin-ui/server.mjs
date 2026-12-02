@@ -36,6 +36,8 @@ for (const file of [
   "202610190002_shipping_delay_notifications.sql",
   "202610200001_shipping_recipient_notifications.sql",
   "202610310001_special_discount.sql",
+  "202612020001_payment_method_correction.sql",
+  "202612020002_bulk_payment.sql",
 ])
   await db.exec(
     await readFile(join(root, "supabase/migrations", file), "utf8"),
@@ -362,6 +364,10 @@ const server = createServer(async (req, res) => {
         "reorder_products",
         "save_settings",
         "change_checkout",
+        "correct_payment_method",
+        "pay_checkouts",
+        "manage_pos_receipts",
+        "manage_pos_receipt",
         "submit_checkout",
         "submit_reorder_checkout",
         "submit_customer_checkout",

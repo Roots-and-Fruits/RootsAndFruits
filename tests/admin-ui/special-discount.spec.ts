@@ -31,7 +31,7 @@ test("special discount saves, highlights customer prices, stacks with bundle dis
   await page.reload();
   await expect(card).not.toContainText("특별할인");
   await expect(card.locator("del")).toContainText("30,000원");
-  await page.route("https://t1.daumcdn.net/**", (route) =>
+  await page.route("https://t1.kakaocdn.net/**", (route) =>
     route.fulfill({
       contentType: "application/javascript",
       body: `window.daum = { Postcode: class { constructor(options) { this.options = options; } open() { this.options.oncomplete({ zonecode: '12345', address: '테스트 도로명 주소', addressType: 'R', bname: '', buildingName: '' }); } } };`,

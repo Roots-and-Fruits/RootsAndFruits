@@ -10,14 +10,24 @@ import {
 } from "@/components/ui/dialog";
 import { adminRequest } from "./client";
 
-type Info = { date: string; number: number | null };
+type Info = {
+  date: string;
+  number: number | null;
+  expected?: Record<string, number | null>;
+};
 export function PosReceiptPicker({
   order,
   onClose,
+  orders,
 }: {
+  orders?: { id: string; order_number: number }[];
   order: { id: string; order_number: number };
   onClose: () => void;
 }) {
+  const ids = orders?.map((item) => item.id);
+  const endpoint = ids
+    ? `pos-receipts?${new URLSearchParams(ids.map((id) => ["id", id]))}`
+    : `pos-receipt/${order.id}`;
   const [info, setInfo] = useState<Info | null>(null);
   const [page, setPage] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -28,7 +38,7 @@ export function PosReceiptPicker({
   } | null>(null);
   useEffect(() => {
     let live = true;
-    adminRequest<Info>(`pos-receipt/${order.id}`)
+    adminRequest<Info>(endpoint)
       .then((data) => {
         if (live) setInfo(data);
       })
@@ -38,7 +48,7 @@ export function PosReceiptPicker({
     return () => {
       live = false;
     };
-  }, [order.id]);
+  }, [endpoint]);
   async function save(number: number, allowDuplicate = false) {
     if (!info || busy) return;
     setBusy(true);
@@ -47,9 +57,10 @@ export function PosReceiptPicker({
       const result = await adminRequest<{
         saved: boolean;
         duplicates?: number[];
-      }>(`pos-receipt/${order.id}`, {
+      }>(ids ? "pos-receipts" : `pos-receipt/${order.id}`, {
+        ...(ids ? { ids } : {}),
         number,
-        expected: info.number,
+        expected: ids ? info.expected : info.number,
         allowDuplicate,
       });
       if (result.saved) onClose();
@@ -73,17 +84,30 @@ export function PosReceiptPicker({
       >
         <DialogHeader>
           <DialogTitle className="pr-8 text-xl sm:text-2xl">
-            {order.order_number}번 주문 · POS 영수증번호
+            {orders
+              ? `선택 주문 ${orders.length}건`
+              : `${order.order_number}번 주문`}{" "}
+            · POS 영수증번호
           </DialogTitle>
           <DialogDescription className="text-base">
             결제는 완료되었어요. POS 영수증에 적힌 번호를 선택해주세요. 나중에
             입력해도 돼요.
           </DialogDescription>
         </DialogHeader>
+        {orders && (
+          <p className="max-h-24 overflow-y-auto break-words">
+            주문 {orders.map((item) => item.order_number).join(", ")}번에 같은
+            번호를 적용합니다. 이후 수정은 주문별로 진행합니다.
+          </p>
+        )}
         {info && (
           <p className="text-base">
             결제일 {info.date} · 현재 번호{" "}
-            <strong>{info.number ?? "미입력"}</strong>
+            <strong>
+              {info.expected && new Set(Object.values(info.expected)).size > 1
+                ? "주문별로 다름"
+                : (info.number ?? "미입력")}
+            </strong>
           </p>
         )}
         {error && (

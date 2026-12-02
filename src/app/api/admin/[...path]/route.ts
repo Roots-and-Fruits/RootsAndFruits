@@ -5,6 +5,7 @@ import {
 import { notificationRecipientAllowed } from "@/features/notifications/messages";
 import { addDays, dateInSeoul } from "@/features/orders/calculations";
 import { z } from "zod";
+import { bulkPaymentSchema } from "@/features/admin/bulk-payment";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { getStaff } from "@/features/admin/auth";
@@ -28,6 +29,7 @@ import {
 import {
   productSchema,
   paymentSchema,
+  paymentMethodSchema,
   settingsSchema,
   reorderSubmitSchema,
   type Checkout,
@@ -72,6 +74,21 @@ async function readAdmin(
     const { path } = await context.params;
     const db = createServiceClient();
     const url = new URL(request.url);
+    if (path[0] === "pos-receipts") {
+      const result = await db.rpc("manage_pos_receipts", {
+        p_ids: idsSchema.parse(url.searchParams.getAll("id")),
+        p_actor: staffUser.id,
+      });
+      if (result.error && ["PGRST202", "42883"].includes(result.error.code))
+        throw new HttpError(
+          "일괄 결제 DB 업데이트가 필요합니다. 202612020002_bulk_payment.sql을 적용해주세요.",
+          503,
+        );
+      checkDb(result.error);
+      return Response.json(result.data, {
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
     if (path[0] === "pos-receipt") {
       const result = await db.rpc("manage_pos_receipt", {
         p_id: uuid.parse(path[1]),
@@ -534,6 +551,44 @@ export async function POST(request: Request, context: Context) {
         p_data: settingsSchema.parse(body),
         p_actor: staff.id,
       });
+    } else if (path[0] === "bulk-payment") {
+      const value = bulkPaymentSchema.parse(body);
+      result = await db.rpc("pay_checkouts", {
+        p_request: value.requestId,
+        p_ids: value.ids,
+        p_method: value.paymentMethod,
+        p_total: value.total,
+        p_actor: staff.id,
+      });
+      if (result.error && ["PGRST202", "42883"].includes(result.error.code))
+        throw new HttpError(
+          "일괄 결제 DB 업데이트가 필요합니다. 202612020002_bulk_payment.sql을 적용해주세요.",
+          503,
+        );
+    } else if (path[0] === "pos-receipts") {
+      const value = z
+        .object({
+          ids: idsSchema,
+          number: z.number().int().min(1).max(2147483647),
+          expected: z.record(
+            z.string().uuid(),
+            z.number().int().positive().nullable(),
+          ),
+          allowDuplicate: z.boolean().default(false),
+        })
+        .parse(body);
+      result = await db.rpc("manage_pos_receipts", {
+        p_ids: value.ids,
+        p_actor: staff.id,
+        p_number: value.number,
+        p_expected: value.expected,
+        p_allow_duplicate: value.allowDuplicate,
+      });
+      if (result.error && ["PGRST202", "42883"].includes(result.error.code))
+        throw new HttpError(
+          "일괄 결제 DB 업데이트가 필요합니다. 202612020002_bulk_payment.sql을 적용해주세요.",
+          503,
+        );
     } else if (path[0] === "orders" && path[2] === "reorder") {
       const value = reorderSubmitSchema.parse(body);
       result = await db.rpc(
@@ -549,6 +604,24 @@ export async function POST(request: Request, context: Context) {
       if (result.error?.code === "PGRST202")
         throw new HttpError(
           "재접수 구분 DB 업데이트가 필요합니다. 202610110001_reorder_kind.sql을 적용해주세요.",
+          503,
+        );
+    } else if (path[0] === "orders" && path[2] === "payment-method") {
+      const value = z
+        .object({
+          paymentMethod: paymentMethodSchema,
+          expectedRevision: z.number().int().nonnegative(),
+        })
+        .parse(body);
+      result = await db.rpc("correct_payment_method", {
+        p_id: uuid.parse(path[1]),
+        p_actor: staff.id,
+        p_method: value.paymentMethod,
+        p_expected_revision: value.expectedRevision,
+      });
+      if (result.error && ["PGRST202", "42883"].includes(result.error.code))
+        throw new HttpError(
+          "결제 방식 수정 DB 업데이트가 필요합니다. 202612020001_payment_method_correction.sql을 적용해주세요.",
           503,
         );
     } else if (path[0] === "orders") {

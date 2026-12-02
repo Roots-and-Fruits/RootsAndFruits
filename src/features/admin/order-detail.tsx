@@ -11,6 +11,7 @@ import {
   type ReorderKind,
 } from "./schema";
 import { formatWon } from "@/features/orders/calculations";
+import { PaymentMethodEditButton } from "./payment-method-edit-button";
 import { PaymentAction } from "./payment-action";
 import { ReorderNotice } from "./order-notes";
 import { PosReceiptSummary } from "./pos-receipt-picker";
@@ -27,6 +28,7 @@ export function OrderDetail({
   onNote,
   canPrint = false,
   onReceipt,
+  onEditPayment,
 }: {
   order: Checkout;
   busy: boolean;
@@ -39,6 +41,7 @@ export function OrderDetail({
   onNote: (id: string, note: string) => void;
   canPrint?: boolean;
   onReceipt?: () => void;
+  onEditPayment?: () => void;
 }) {
   const beforeExport =
     c.deliveries.length > 0 &&
@@ -46,10 +49,13 @@ export function OrderDetail({
   const aggregate = summarizeOrderItems(c);
   return (
     <div className="space-y-6 text-base leading-7 sm:text-lg">
-      <p>
+      <p className="flex flex-wrap items-center gap-1">
         {c.sender.name} · {c.sender.phone} · {stateLabel[c.status]}
         {c.status === "paid" &&
           ` · ${c.payment_method ? paymentMethodLabels[c.payment_method] : "결제 방식 미기록"}`}
+        {c.status === "paid" && onEditPayment && (
+          <PaymentMethodEditButton disabled={busy} onClick={onEditPayment} />
+        )}
       </p>
       {c.status === "cancelled" && (c.payment_method || c.paid_at) && (
         <p className="text-base text-muted-foreground">

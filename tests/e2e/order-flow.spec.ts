@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   // External postcode service is deliberately excluded from deterministic UI tests.
-  await page.route("https://t1.daumcdn.net/**", (route) => route.abort());
+  await page.route("https://t1.kakaocdn.net/**", (route) => route.abort());
 });
 
 async function sender(page: Page) {
@@ -242,7 +242,7 @@ async function firstReview(page: Page, category = "product") {
 test("phone submit normalization, explicit consent, locked contact and postcode keyboard search", async ({
   page,
 }, testInfo) => {
-  await page.route("https://t1.daumcdn.net/**", (route) =>
+  await page.route("https://t1.kakaocdn.net/**", (route) =>
     route.fulfill({
       contentType: "application/javascript",
       body: `window.daum = { Postcode: class { constructor(options) { this.options = options; } open() { this.options.oncomplete({ zonecode: '12345', address: '테스트 도로명 주소', addressType: 'R', bname: '', buildingName: '' }); } } };`,

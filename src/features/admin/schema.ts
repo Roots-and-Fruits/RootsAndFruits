@@ -171,6 +171,7 @@ export type Checkout = {
   total: number;
   status: "pending" | "paid" | "cancelled";
   payment_method: PaymentMethod | null;
+  payment_method_revision?: number;
   paid_at?: string | null;
   original_id: string | null;
   original_number?: number | null;

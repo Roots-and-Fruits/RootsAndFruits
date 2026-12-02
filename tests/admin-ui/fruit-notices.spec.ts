@@ -38,7 +38,7 @@ test("fruit notice saves once per fruit, appears beside customer heading, and ca
     path: testInfo.outputPath("fruit-notice-admin.png"),
     fullPage: true,
   });
-  await page.route("https://t1.daumcdn.net/**", (route) =>
+  await page.route("https://t1.kakaocdn.net/**", (route) =>
     route.fulfill({
       contentType: "application/javascript",
       body: `window.daum = { Postcode: class { constructor(options) { this.options = options; } open() { this.options.oncomplete({ zonecode: '12345', address: '테스트 도로명 주소', addressType: 'R', bname: '', buildingName: '' }); } } };`,

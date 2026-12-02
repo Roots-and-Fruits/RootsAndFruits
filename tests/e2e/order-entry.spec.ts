@@ -6,7 +6,7 @@ import {
 
 const dialogName = "작성 중인 주문이 있어요";
 test.beforeEach(async ({ page }) => {
-  await page.route("https://t1.daumcdn.net/**", (route) => route.abort());
+  await page.route("https://t1.kakaocdn.net/**", (route) => route.abort());
 });
 async function home(page: Page) {
   await page.getByRole("link", { name: "나무와열매 홈" }).click();

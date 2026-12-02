@@ -83,7 +83,7 @@ async function addressSearch(page: Page) {
       },
     };
   });
-  await page.route("https://t1.daumcdn.net/**", (route) =>
+  await page.route("https://t1.kakaocdn.net/**", (route) =>
     route.fulfill({ contentType: "application/javascript", body: "" }),
   );
 }
